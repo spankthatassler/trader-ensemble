@@ -10,12 +10,12 @@ class Account:
 
 
 class AlpacaBroker:
-    def __init__(self, paper=True):
+    def __init__(self):
         from alpaca.trading.client import TradingClient
         key, secret = os.environ.get("ALPACA_API_KEY"), os.environ.get("ALPACA_SECRET_KEY")
         if not key or not secret:
             raise SystemExit("Missing ALPACA_API_KEY / ALPACA_SECRET_KEY. Add them as GitHub repository secrets.")
-        self.client = TradingClient(key, secret, paper=paper)
+        self.client = TradingClient(key, secret, paper=True)   # paper only, hard-coded
 
     def account(self):
         a = self.client.get_account()

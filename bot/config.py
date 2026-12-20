@@ -26,7 +26,7 @@ CRYPTO_ORDER_SYMBOL = {"BTC": "BTC/USD", "ETH": "ETH/USD"}
 CRYPTO_DATA_SYMBOL = {"BTC": "BTC-USD", "ETH": "ETH-USD"}
 
 # ---- execution ----
-MIN_TRADE_USD = 5.0          # ignore rebalances smaller than this
+MIN_TRADE_USD = 10.0         # ignore rebalances smaller than this
 REBALANCE_BAND = 0.10        # ...or smaller than 10% of the target position
 STOCK_RUN_WINDOW_MIN = (5, 45)  # stock job acts only when 5-45 minutes remain before the close
 # (GitHub's scheduler can start late, so the stock job is scheduled several times; reruns are harmless
@@ -38,6 +38,5 @@ DAILY_LOSS_PAUSE = 0.04      # equity down 4% since the day's first run -> no ne
 
 # ---- environment ----
 DRY_RUN = os.getenv("DRY_RUN", "true").lower() != "false"   # default SAFE: log orders, don't send
-PAPER = os.getenv("ALPACA_PAPER", "true").lower() != "false"  # default paper account
 STATE_DIR = os.getenv("STATE_DIR", "state")
 LOG_DIR = os.getenv("LOG_DIR", "logs")

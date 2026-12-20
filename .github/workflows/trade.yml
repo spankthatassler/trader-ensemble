@@ -31,7 +31,6 @@ jobs:
     env:
       ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
       ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-      ALPACA_PAPER: "true"
       DRY_RUN: ${{ vars.DRY_RUN || 'false' }}
     steps:
       - uses: actions/checkout@v4
@@ -42,8 +41,11 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Pick mode
         id: mode
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "mode=${{ inputs.mode }}" >> $GITHUB_OUTPUT;
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            case "$INPUT_MODE" in stocks|crypto) echo "mode=$INPUT_MODE" >> $GITHUB_OUTPUT;; *) echo "bad mode"; exit 1;; esac
           elif [ "${{ github.event.schedule }}" = "5 * * * *" ]; then echo "mode=crypto" >> $GITHUB_OUTPUT;
           else echo "mode=stocks" >> $GITHUB_OUTPUT; fi
       - name: Run bot
@@ -54,4 +56,7 @@ jobs:
           git config user.name "trader-bot"
           git config user.email "trader-bot@users.noreply.github.com"
           git add -A logs state || true
-          git diff --cached --quiet || git commit -m "bot: ${{ steps.mode.outputs.mode }} run" && git pull --rebase && git push
+          git diff --cached --quiet && exit 0
+          git commit -m "bot: ${{ steps.mode.outputs.mode }} run"
+          for i in 1 2 3 4 5; do git pull --rebase && git push && exit 0; sleep $((i*5)); done
+          echo "Could not push logs/state after 5 tries"; exit 1

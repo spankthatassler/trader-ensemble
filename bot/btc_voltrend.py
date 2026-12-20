@@ -50,7 +50,9 @@ def run(broker, now=None):
         st["halted"] = True
         frac, on, sc, note = 0.0, 0, 0.0, "HALTED (25% drop from peak). Set halted=false in state/btc_voltrend.json to resume."
     else:
-        h = data.crypto_hourly_completed(DATA_SYMBOL, pd.Timestamp(now), period="730d")
+        h = data.crypto_hourly_completed(DATA_SYMBOL, pd.Timestamp(now), period="700d")
+        if len(h) < VOL_HOURS + LOOKBACK + 24 or pd.Timestamp(now) - h.index[-1] > pd.Timedelta(hours=4):
+            raise SystemExit(f"BTC data too short or stale ({len(h)} bars, last {h.index[-1] if len(h) else None}): no trade this hour")
         frac, on, sc = target_fraction(h)
         note = f"trend {'ON' if on else 'OFF'}, size {sc:.0%}"
     target = acct.equity * frac
@@ -73,19 +75,22 @@ def run(broker, now=None):
                  "close": lambda: broker.close(ORDER_SYMBOL)}[side]()
                 status = "sent"
             except Exception as e:
+                st["error"] = True
                 status = f"ERROR {type(e).__name__}: {e}"[:200]
         log("btc_orders.csv", dict(time=now.isoformat(timespec="seconds"), side=side, usd=round(abs(diff), 2),
                                    target_usd=round(target, 2), current_usd=round(cur, 2), note=note, status=status))
         print(f"  {side} ${abs(diff):,.2f} BTC ({status})")
+    failed = st.pop("error", False)
     os.makedirs(config.STATE_DIR, exist_ok=True)
     json.dump(st, open(STATE, "w"), indent=2)
+    return int(failed)
 
 
 if __name__ == "__main__":
     key, sec = os.environ.get("ALPACA_BTC_KEY"), os.environ.get("ALPACA_BTC_SECRET")
     if not (key and sec):
-        print("No ALPACA_BTC_KEY / ALPACA_BTC_SECRET secrets yet. Skipping this run.")
-        raise SystemExit(0)
+        raise SystemExit("Missing ALPACA_BTC_KEY / ALPACA_BTC_SECRET secrets.")
     os.environ["ALPACA_API_KEY"], os.environ["ALPACA_SECRET_KEY"] = key, sec   # reuse the broker wrapper
     from .broker import AlpacaBroker
-    run(AlpacaBroker(paper=True))
+    if run(AlpacaBroker()):
+        raise SystemExit("BTC order failed: see logs/btc_orders.csv")

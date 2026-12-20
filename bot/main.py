@@ -36,6 +36,7 @@ def rebalance(broker, targets, current, allow_buys, crypto, mode, now):
         elif abs(diff) >= max(config.MIN_TRADE_USD, config.REBALANCE_BAND * max(tgt, cur)):
             plan.append(("buy" if diff > 0 else "sell", sym, abs(diff), tgt, cur))
     plan.sort(key=lambda p: p[0] == "buy")  # sells/closes before buys
+    errors = 0
     for side, sym, usd, tgt, cur in plan:
         note = ""
         if side == "buy" and not allow_buys:
@@ -49,44 +50,63 @@ def rebalance(broker, targets, current, allow_buys, crypto, mode, now):
                  "close": lambda: broker.close(sym)}[side]()
                 note = "sent"
             except Exception as e:  # keep going with the other symbols
+                errors += 1
                 note = f"ERROR {type(e).__name__}: {e}"[:200]
         log("orders.csv", dict(time=now.isoformat(timespec="seconds"), mode=mode, symbol=sym, side=side,
                                usd=round(usd, 2), target_usd=round(tgt, 2), current_usd=round(cur, 2), note=note))
         print(f"{side:5s} {sym:8s} ${usd:9.2f}  (target ${tgt:.2f}, now ${cur:.2f})  {note}")
     if not plan:
         print("No trades needed.")
+    return errors
 
 
 def run(mode, broker, force=False, now=None):
+    """Returns the number of errors (the caller exits non-zero so GitHub emails the owner)."""
     now = now or datetime.now(timezone.utc)
     if mode == "stocks" and not force:
         left = broker.minutes_to_close()
         lo, hi = config.STOCK_RUN_WINDOW_MIN
         if left is None or not (lo <= left <= hi):
             print(f"Not in the pre-close window (minutes to close: {left}). Nothing to do.")
-            return
+            return 0
     acct = broker.account()
     state = risk.load_state()
     allow_buys, flatten, note = risk.check(state, acct.equity, now)
     print(f"[{mode}] equity ${acct.equity:,.2f} | risk: {note} | dry_run={config.DRY_RUN}")
     log("equity.csv", dict(time=now.isoformat(timespec="seconds"), mode=mode, equity=round(acct.equity, 2), risk=note))
     if flatten:
+        errors = 0
         if not config.DRY_RUN:
-            broker.close_all()
+            try:
+                for r in broker.close_all() or []:
+                    if getattr(r, "status", 200) >= 300:
+                        errors += 1
+                        print(f"  close failed: {getattr(r, 'symbol', '?')} status {r.status}")
+            except Exception as e:
+                errors += 1
+                print(f"  close_all ERROR {type(e).__name__}: {e}")
         risk.save_state(state)
-        return
+        return errors
     if state.get("halted"):
         risk.save_state(state)
-        return
+        return 0
 
     if mode == "stocks":
         slot = acct.equity * config.STOCK_SHARE / len(config.ETFS)
-        targets = {}
+        held = broker.positions_usd()
+        today_ny = pd.Timestamp(now).tz_convert("America/New_York").date()
+        targets, stale = {}, 0
         for etf in config.ETFS:
-            frac = signals.stock_target_fraction(data.stock_daily(etf), config.IBS_VARIANTS)
+            df = data.stock_daily(etf)
+            if len(df) == 0 or df.index[-1].date() != today_ny:
+                stale += 1
+                targets[etf] = held.get(etf, 0.0)   # no fresh bar: leave this ETF alone
+                print(f"  {etf}: no bar for {today_ny} yet - left unchanged")
+                continue
+            frac = signals.stock_target_fraction(df, config.IBS_VARIANTS)
             targets[etf] = slot * frac
             print(f"  {etf}: {frac:.0%} of slot -> ${targets[etf]:.2f}")
-        rebalance(broker, targets, broker.positions_usd(), allow_buys, False, mode, now)
+        errs = rebalance(broker, targets, held, allow_buys, False, mode, now) + stale
     elif mode == "crypto":
         per_variant = acct.equity * config.CRYPTO_SHARE / config.N_CRYPTO_VARIANTS
         targets = {}
@@ -96,10 +116,11 @@ def run(mode, broker, force=False, now=None):
                                           data.crypto_hourly_completed(ds, pd.Timestamp(now)))
             targets[config.CRYPTO_ORDER_SYMBOL[coin]] = per_variant * n
             print(f"  {coin}: {n}/{len(variants)} variants long -> ${per_variant * n:.2f}")
-        rebalance(broker, targets, broker.positions_usd(), allow_buys, True, mode, now)
+        errs = rebalance(broker, targets, broker.positions_usd(), allow_buys, True, mode, now)
     else:
         raise SystemExit(f"unknown mode {mode}")
     risk.save_state(state)
+    return errs
 
 
 if __name__ == "__main__":
@@ -107,7 +128,7 @@ if __name__ == "__main__":
     if not args or args[0] not in ("stocks", "crypto"):
         raise SystemExit(__doc__)
     if "--offline" not in args and not (os.environ.get("ALPACA_API_KEY") and os.environ.get("ALPACA_SECRET_KEY")):
-        print("No Alpaca keys yet (add ALPACA_API_KEY / ALPACA_SECRET_KEY secrets). Skipping this run.")
-        raise SystemExit(0)
-    b = FakeBroker() if "--offline" in args else AlpacaBroker(paper=config.PAPER)
-    run(args[0], b, force="--force" in args)
+        raise SystemExit("Missing ALPACA_API_KEY / ALPACA_SECRET_KEY secrets.")
+    b = FakeBroker() if "--offline" in args else AlpacaBroker()   # always the paper account
+    if run(args[0], b, force="--force" in args):
+        raise SystemExit("One or more problems this run: see the output above and logs/orders.csv")

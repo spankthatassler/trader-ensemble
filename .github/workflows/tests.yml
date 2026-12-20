@@ -3,6 +3,8 @@ on:
   push:
     paths: ["bot/**", "tests/**", "requirements.txt"]   # not on the bot's own log commits
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest

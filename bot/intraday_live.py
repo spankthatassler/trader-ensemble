@@ -46,12 +46,20 @@ class Alpaca:
         return float(a.equity), bool(getattr(a, "shorting_enabled", False)) and float(a.equity) >= 2000
 
     def position_shares(self, symbol):
-        try:
-            return float(self.t.get_open_position(symbol).qty)
-        except Exception:
-            return 0.0
+        # One list call: an API error raises instead of being mistaken for "no position".
+        return sum(float(p.qty) for p in self.t.get_all_positions() if p.symbol == symbol)
 
-    def minute_bars(self, symbol, days=25):
+    def is_open(self):
+        return bool(self.t.get_clock().is_open)
+
+    def cancel_open(self, symbol):
+        """Cancel any unfilled orders for this symbol so orders never stack up."""
+        from alpaca.trading.requests import GetOrdersRequest
+        from alpaca.trading.enums import QueryOrderStatus
+        for o in self.t.get_orders(GetOrdersRequest(status=QueryOrderStatus.OPEN, symbols=[symbol])):
+            self.t.cancel_order_by_id(o.id)
+
+    def minute_bars(self, symbol, days=40):
         from alpaca.data.requests import StockBarsRequest
         from alpaca.data.timeframe import TimeFrame
         from alpaca.data.enums import DataFeed
@@ -82,9 +90,11 @@ def decide(w, now_ny, equity, margin_ok):  # equity = this symbol's share of the
     ub, lb, vwap = I.noise_bands(w)
     lev = I.daily_leverage(w)
     day = w["close"].index[-1]
+    if day.date() != now_ny.date():
+        return None, f"no bars for today yet (latest {day.date()}): skipping"
     sig_min = (pd.Timestamp(f"2000-01-01 {t}") - pd.Timedelta(minutes=1)).strftime("%H:%M")
     px = w["close"].loc[day, sig_min]
-    if np.isnan(ub.loc[day, sig_min]):
+    if np.isnan(ub.loc[day, sig_min]) or np.isnan(lev.loc[day]):
         return None, "not enough history"
     s = I.signal_at(px, ub.loc[day, sig_min], lb.loc[day, sig_min], vwap.loc[day, sig_min])
     if not margin_ok:
@@ -94,7 +104,12 @@ def decide(w, now_ny, equity, margin_ok):  # equity = this symbol's share of the
 
 
 def run(broker, now=None):
+    """Returns the number of errors (the caller exits non-zero so GitHub emails the owner)."""
     now = (now or pd.Timestamp.now(tz=NY)).tz_convert(NY)
+    if not getattr(broker, "is_open", lambda: True)():
+        print(f"[intraday] {now:%Y-%m-%d %H:%M} market closed: nothing to do")
+        return 0
+    errors = 0
     equity, margin_ok = broker.equity_and_margin()
     st = _state()
     today = now.strftime("%Y-%m-%d")
@@ -121,19 +136,22 @@ def run(broker, now=None):
             status = "dry run (not sent)"
             if not config.DRY_RUN:
                 try:
+                    getattr(broker, "cancel_open", lambda s: None)(sym)
                     broker.order(sym, delta); status = "sent"
                 except Exception as e:
+                    errors += 1
                     status = f"ERROR {type(e).__name__}: {e}"[:200]
             log("intraday_orders.csv", dict(time=now.isoformat(timespec="minutes"), symbol=sym, held=held, target=target,
                                             order=delta, equity=round(equity, 2), note=note, status=status))
             print(f"  {sym}: order {delta:+d} shares -> target {target:+d}  ({status})")
     _save(st)
+    return errors
 
 
 if __name__ == "__main__":
     if "--offline" in sys.argv:
         raise SystemExit("Offline mode: run the tests (tests/test_intraday.py) instead.")
     if not (os.environ.get("ALPACA_INTRADAY_KEY") and os.environ.get("ALPACA_INTRADAY_SECRET")):
-        print("No intraday Alpaca keys yet (ALPACA_INTRADAY_KEY / ALPACA_INTRADAY_SECRET). Skipping this run.")
-        raise SystemExit(0)
-    run(Alpaca())
+        raise SystemExit("Missing ALPACA_INTRADAY_KEY / ALPACA_INTRADAY_SECRET secrets.")
+    if run(Alpaca()):
+        raise SystemExit("One or more orders failed: see logs/intraday_orders.csv")

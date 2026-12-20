@@ -34,9 +34,19 @@ def test_run_buys_and_halts(monkeypatch):
     monkeypatch.setattr(B, "STATE", os.path.join(d, "s.json")); monkeypatch.setattr(config, "DRY_RUN", False)
     monkeypatch.setattr(B.data, "crypto_hourly_completed", lambda *a, **k: hourly())
     monkeypatch.setattr(B, "target_fraction", lambda h: (0.6, 1, 0.6))   # trend ON, 60% size
+    now = hourly().index[-1].to_pydatetime() + pd.Timedelta(hours=1)
     b = FakeBroker(equity=1000)
-    B.run(b)
+    B.run(b, now=now)
     assert b.orders == [("buy", "BTC/USD", 600.0)]
     b2 = FakeBroker(equity=700, positions={"BTCUSD": 600})   # -30% from the 1000 peak
-    B.run(b2)
+    B.run(b2, now=now)
     assert b2.orders == [("close", "BTC/USD", None)]
+
+
+def test_stale_data_refuses_to_trade(monkeypatch):
+    import pytest
+    monkeypatch.setattr(B.data, "crypto_hourly_completed", lambda *a, **k: hourly())
+    b = FakeBroker(equity=1000)
+    with pytest.raises(SystemExit):
+        B.run(b, now=hourly().index[-1].to_pydatetime() + pd.Timedelta(days=2))
+    assert b.orders == []

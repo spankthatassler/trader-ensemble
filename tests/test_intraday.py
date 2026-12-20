@@ -96,3 +96,18 @@ def test_daily_loss_stop(tmp):
     b2 = FakeAlpaca(bars, equity=9_400, held=30)        # -6% the same day
     L.run(b2, now=now + pd.Timedelta(minutes=30))
     assert b2.orders == [-30, -30]
+
+
+def test_live_skips_when_no_bars_for_today(tmp):
+    bars = synth_minutes(40, 7)
+    next_day = bars.index[-1].normalize() + pd.Timedelta(days=1)
+    t, note = L.decide(I.to_wide(bars), pd.Timestamp(f"{next_day.date()} 11:02", tz="America/New_York"), 10_000, True)
+    assert t is None and "no bars for today" in note
+
+
+def test_live_does_nothing_when_market_closed(tmp):
+    bars = synth_minutes(40, 8)
+    b = FakeAlpaca(bars, held=50)
+    b.is_open = lambda: False
+    assert L.run(b, now=pd.Timestamp(f"{bars.index[-1].date()} 15:50", tz="America/New_York")) == 0
+    assert b.orders == []
