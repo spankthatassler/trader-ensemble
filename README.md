@@ -1,0 +1,52 @@
+# Trader Ensemble (paper trading)
+
+A rules-only trading bot. No AI makes trade decisions; Claude wrote and tested the rules once.
+
+## What it trades
+
+| Leg | Share of account | Rules | Runs |
+|---|---|---|---|
+| Stocks | 75% | **IBS reversal** on SPY, QQQ, DIA, IWM, XLK, SMH, IBB, FXI. Buy an ETF that closes near the bottom of its daily range, sell on a bounce. 6 slightly different settings are averaged, so each ETF's slot is 0–100% invested. | Weekdays, ~15–45 min before the close |
+| Crypto | 25% | **Trend following** on BTC and ETH: 12 variants (moving-average, daily breakout, hourly breakout). Each variant controls 1/12 of the crypto money. | Every hour |
+
+### Why this mix
+* ~110 strategies tested. Every same-day (day-trading) rule lost money after costs. These two families held up.
+* Picked by a rule set on 2018–2022 data only ("keep families whose every variant works"), then checked on 2023–2026, which it never saw.
+* Averaging many variants beat the single best-looking setting: the "best" one ranked 429th of 816 on unseen data.
+
+### What to expect (backtest 2023–2026, after costs; not a guarantee)
+| | |
+|---|---|
+| Yearly return | ~+16% (≈ +13% with double costs) |
+| Weeks up | ~56% |
+| Average week | ~+0.3% (≈ $3 per $1,000) |
+| Worst week | ~−6% |
+| Worst drop from peak | ~−11% |
+
+## Safety
+* **Paper account only** (`ALPACA_PAPER=true` is hard-set in the workflow).
+* **Dry run by default.** Orders are only logged until you set the repository variable `DRY_RUN` to `false`.
+* **Circuit breakers:** down 4% in a day → no new buys that day; down 15% from peak → sell everything and stop. To restart after a halt, edit `state/state.json` and set `"halted": false`, but first read why it halted.
+* API keys live only in GitHub secrets. Never paste them in chat or in code.
+
+## Setup (about 15 minutes)
+1. **GitHub:** create a new **private** repository (e.g. `trader-ensemble`) and upload every file from this folder, keeping the folders (`bot/`, `tests/`, `.github/workflows/`).
+2. **Alpaca:** in your **paper** account, reset the balance to the amount you'd really start with (e.g. $1,000), then generate API keys.
+3. **Secrets:** repo → Settings → Secrets and variables → Actions → *New repository secret*: `ALPACA_API_KEY` and `ALPACA_SECRET_KEY`. Type them in yourself.
+4. **Variable:** same page, *Variables* tab → `DRY_RUN` = `true`.
+5. **Actions tab:** enable workflows. Run **tests** once (should be green). Run **trade** manually with mode `crypto` and read the log.
+6. After ~1 week of dry-run logs that look sensible, set `DRY_RUN` to `false`. Paper orders start.
+7. Every Saturday, `REPORT.md` updates with weekly results vs holding 75% SPY / 25% BTC.
+
+## Rules for yourself (decide now, per Kevin Davey)
+* Paper trade **3 months** before any real money.
+* Go live only if paper results are in the backtest's range (weeks up ~50–60%, drop not worse than ~−15%).
+* Withdraw at most **monthly**, and only profit above the previous peak.
+* If the live account ever falls 15% from peak, stop and review. Don't override the bot mid-stream.
+
+## Files
+`bot/config.py` settings · `bot/signals.py` strategy rules (pure, tested) · `bot/data.py` prices (Yahoo Finance) · `bot/broker.py` Alpaca orders · `bot/risk.py` circuit breakers · `bot/main.py` entry point · `bot/report.py` weekly report · `tests/` offline tests
+
+Run locally without keys: `python -m bot.main crypto --offline` (fake broker, no orders).
+
+GitHub Actions usage: roughly 800–900 minutes/month (private repos get 2,000 free).

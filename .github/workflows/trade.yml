@@ -1,0 +1,57 @@
+name: trade
+
+on:
+  schedule:
+    # Stocks: shortly before the 4:00 pm ET close. Two sets of times cover winter (EST) and summer (EDT);
+    # the bot itself checks Alpaca's clock and only acts when 5-45 minutes remain.
+    - cron: "20 19 * * 1-5"
+    - cron: "35 19 * * 1-5"
+    - cron: "20 20 * * 1-5"
+    - cron: "35 20 * * 1-5"
+    # Crypto: every hour, 5 minutes after the hour closes.
+    - cron: "5 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "stocks or crypto"
+        required: true
+        default: "crypto"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trader
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+      ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+      ALPACA_PAPER: "true"
+      DRY_RUN: ${{ vars.DRY_RUN || 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Pick mode
+        id: mode
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "mode=${{ inputs.mode }}" >> $GITHUB_OUTPUT;
+          elif [ "${{ github.event.schedule }}" = "5 * * * *" ]; then echo "mode=crypto" >> $GITHUB_OUTPUT;
+          else echo "mode=stocks" >> $GITHUB_OUTPUT; fi
+      - name: Run bot
+        run: python -m bot.main ${{ steps.mode.outputs.mode }}
+      - name: Save logs and state
+        if: always()
+        run: |
+          git config user.name "trader-bot"
+          git config user.email "trader-bot@users.noreply.github.com"
+          git add -A logs state || true
+          git diff --cached --quiet || git commit -m "bot: ${{ steps.mode.outputs.mode }} run" && git pull --rebase && git push
