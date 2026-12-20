@@ -57,6 +57,21 @@ multiplies gains *and* losses. Its own stops: −5% in a day → flat until tomo
 4. Only if the 2023–now numbers hold up: the **intraday-aggressive** workflow trades on schedule. It's dry-run until you
    set the variable `INTRADAY_DRY_RUN` to `false`.
 
+## Bot #3: volatility-scaled BTC trend (separate account)
+`bot/btc_voltrend.py`: holds BTC only when the hourly breakout trend is on, and shrinks the position when BTC gets
+volatile (targets 30% yearly volatility, so it usually holds 20–60% of the account in BTC). Checked every hour.
+Out of 1,000+ variants tested, this was the one new idea that improved results in all three periods.
+
+| Period (Alpaca fees) | Yearly return | Worst drop |
+|---|---|---|
+| 2018–2019 (extra hold-out) | +43% | −13% |
+| 2020–2023 | +40% | −19% |
+| 2024–2026 (unseen) | +18% | −17% |
+| BTC buy & hold 2024–2026 | +12% | −56% |
+
+Setup: third Alpaca paper account (e.g. $1,000), secrets `ALPACA_BTC_KEY` and `ALPACA_BTC_SECRET`. Dry-run until the
+variable `BTC_DRY_RUN` is set to `false`. Stops itself after a 25% drop from peak.
+
 ## The full build (backtest, after costs)
 50% main bot + 50% intraday SPY+QQQ bot (separate accounts). The two are uncorrelated (daily correlation −0.03), so they smooth each other.
 
