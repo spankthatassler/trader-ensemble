@@ -32,7 +32,7 @@ jobs:
       ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
       ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
       ALPACA_PAPER: "true"
-      DRY_RUN: ${{ vars.DRY_RUN || 'true' }}
+      DRY_RUN: ${{ vars.DRY_RUN || 'false' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

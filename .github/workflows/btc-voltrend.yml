@@ -19,7 +19,7 @@ jobs:
     env:
       ALPACA_BTC_KEY: ${{ secrets.ALPACA_BTC_KEY }}
       ALPACA_BTC_SECRET: ${{ secrets.ALPACA_BTC_SECRET }}
-      DRY_RUN: ${{ vars.BTC_DRY_RUN || 'true' }}
+      DRY_RUN: ${{ vars.BTC_DRY_RUN || 'false' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
