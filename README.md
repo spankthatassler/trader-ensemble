@@ -30,7 +30,7 @@ A rules-only trading bot. No AI makes trade decisions; Claude wrote and tested t
 * API keys live only in GitHub secrets. Never paste them in chat or in code.
 
 ## Setup (about 15 minutes)
-1. **GitHub:** create a new **private** repository (e.g. `trader-ensemble`) and upload every file from this folder, keeping the folders (`bot/`, `tests/`, `.github/workflows/`).
+1. **GitHub:** create a new repository (public repos get free unlimited GitHub Actions; keys stay hidden in secrets) (e.g. `trader-ensemble`) and upload every file from this folder, keeping the folders (`bot/`, `tests/`, `.github/workflows/`).
 2. **Alpaca:** in your **paper** account, reset the balance to the amount you'd really start with (e.g. $1,000), then generate API keys.
 3. **Secrets:** repo → Settings → Secrets and variables → Actions → *New repository secret*: `ALPACA_API_KEY` and `ALPACA_SECRET_KEY`. Type them in yourself.
 4. **Variable:** same page, *Variables* tab → `DRY_RUN` = `true`.
