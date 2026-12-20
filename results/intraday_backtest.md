@@ -1,12 +1,33 @@
-# Aggressive SPY intraday bot - backtest on 1-minute SIP data
+# Aggressive intraday momentum - backtest on 1-minute SIP data
 
-Days: 2757. Costs: $0.0045/share each way. Max leverage 4.0x, vol target 2%/day.
+Costs: $0.0045/share each way. Max leverage 4.0x, vol target 2%/day. Train = 2016-2022, TEST = 2023-now.
 
-| Version | Period | CAGR | Sharpe | Max drop | Days up | Weeks up | Avg week | Worst week | Worst day |
+| Symbol / version | Period | CAGR | Sharpe | Max drop | Days up | Weeks up | Avg week | Worst week | Worst day |
 |---|---|---|---|---|---|---|---|---|---|
-| Long/short, aggressive | 2016-2022 (train) | +15.4% | 1.06 | -24.6% | 25% | 51% | +0.29% | -6.5% | -5.0% |
-| Long/short, aggressive | 2023-now (TEST) | +16.1% | 1.10 | -22.3% | 29% | 49% | +0.30% | -4.8% | -3.1% |
-| Long-only (for accounts under $2,000) | 2016-2022 (train) | +9.2% | 1.12 | -8.0% | 15% | 44% | +0.17% | -2.6% | -3.2% |
-| Long-only (for accounts under $2,000) | 2023-now (TEST) | +7.0% | 0.84 | -11.4% | 17% | 44% | +0.14% | -3.4% | -3.5% |
+| SPY long/short | 2016-2022 | +15.4% | 1.06 | -24.6% | 25% | 51% | +0.29% | -6.5% | -5.0% |
 | SPY buy & hold | 2016-2022 | +9.6% | 0.57 | -34.2% | 54% | 58% | +0.21% | -15.5% | -11.6% |
-| SPY buy & hold | 2023-now | +17.7% | 1.15 | -19.0% | 56% | 57% | +0.33% | -9.1% | -6.0% |
+| SPY long/short | 2023-now TEST | +16.1% | 1.10 | -22.3% | 29% | 49% | +0.30% | -4.8% | -3.1% |
+| SPY buy & hold | 2023-now TEST | +17.7% | 1.15 | -19.0% | 56% | 57% | +0.33% | -9.1% | -6.0% |
+| QQQ long/short | 2016-2022 | +19.3% | 1.27 | -22.1% | 25% | 55% | +0.35% | -4.3% | -3.9% |
+| QQQ buy & hold | 2016-2022 | +13.6% | 0.66 | -35.6% | 56% | 58% | +0.28% | -12.0% | -12.6% |
+| QQQ long/short | 2023-now TEST | +26.8% | 1.72 | -15.3% | 28% | 57% | +0.47% | -3.6% | -3.2% |
+| QQQ buy & hold | 2023-now TEST | +26.7% | 1.23 | -22.9% | 57% | 60% | +0.49% | -10.3% | -6.4% |
+| IWM long/short | 2016-2022 | +5.7% | 0.44 | -33.1% | 25% | 45% | +0.12% | -5.9% | -4.1% |
+| IWM buy & hold | 2016-2022 | +6.8% | 0.40 | -42.3% | 53% | 55% | +0.18% | -17.1% | -13.7% |
+| IWM long/short | 2023-now TEST | -3.2% | -0.15 | -34.4% | 25% | 45% | -0.04% | -4.9% | -3.3% |
+| IWM buy & hold | 2023-now TEST | +11.4% | 0.62 | -27.9% | 53% | 55% | +0.24% | -9.6% | -6.5% |
+| DIA long/short | 2016-2022 | +1.9% | 0.20 | -28.8% | 23% | 44% | +0.06% | -16.8% | -6.3% |
+| DIA buy & hold | 2016-2022 | +9.9% | 0.59 | -37.1% | 55% | 55% | +0.21% | -17.3% | -12.8% |
+| DIA long/short | 2023-now TEST | +3.5% | 0.32 | -17.1% | 25% | 48% | +0.08% | -5.0% | -4.0% |
+| DIA buy & hold | 2023-now TEST | +10.7% | 0.81 | -16.5% | 54% | 55% | +0.21% | -8.0% | -5.5% |
+| **COMBINED (equal split)** | 2016-2022 | +10.8% | 0.92 | -18.4% | 33% | 51% | +0.21% | -7.8% | -3.5% |
+| **COMBINED (equal split)** | 2023-now TEST | +10.6% | 0.96 | -12.3% | 36% | 51% | +0.20% | -3.8% | -2.9% |
+
+Daily-return correlation between symbols:
+
+|     |   SPY |   QQQ |   IWM |   DIA |
+|:----|------:|------:|------:|------:|
+| SPY |  1    |  0.68 |  0.51 |  0.68 |
+| QQQ |  0.68 |  1    |  0.41 |  0.42 |
+| IWM |  0.51 |  0.41 |  1    |  0.45 |
+| DIA |  0.68 |  0.42 |  0.45 |  1    |
