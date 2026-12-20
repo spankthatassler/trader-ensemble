@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 SYMBOL = "SPY"
+SYMBOLS = ["SPY", "QQQ"]   # chosen on 2016-2022 only: SPY & QQQ Sharpe > 1 there; IWM & DIA < 0.5 (dropped)
 LOOKBACK_DAYS = 14
 MAX_LEVERAGE = 4.0          # paper's maximum; Alpaca allows up to 4x intraday on margin accounts
 TARGET_DAILY_VOL = 0.02     # paper's volatility target

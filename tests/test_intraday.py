@@ -60,9 +60,9 @@ class FakeAlpaca:
         self.bars, self.eq, self.m, self.held, self.orders = bars, equity, margin, held, []
 
     def equity_and_margin(self): return self.eq, self.m
-    def position_shares(self): return self.held
-    def minute_bars(self, days=25): return self.bars
-    def order(self, q): self.orders.append(q)
+    def position_shares(self, sym): return self.held
+    def minute_bars(self, sym, days=25): return self.bars
+    def order(self, sym, q): self.orders.append(q)
 
 
 @pytest.fixture
@@ -78,7 +78,7 @@ def test_live_flattens_at_end_of_day(tmp):
     bars = synth_minutes(40, 4)
     b = FakeAlpaca(bars, held=50)
     L.run(b, now=pd.Timestamp(f"{bars.index[-1].date()} 15:50", tz="America/New_York"))
-    assert b.orders == [-50]
+    assert b.orders == [-50, -50]   # both SPY and QQQ flattened
 
 
 def test_live_long_only_without_margin(tmp):
@@ -95,4 +95,4 @@ def test_daily_loss_stop(tmp):
     L.run(b, now=now)
     b2 = FakeAlpaca(bars, equity=9_400, held=30)        # -6% the same day
     L.run(b2, now=now + pd.Timedelta(minutes=30))
-    assert b2.orders == [-30]
+    assert b2.orders == [-30, -30]

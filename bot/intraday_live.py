@@ -45,30 +45,30 @@ class Alpaca:
         a = self.t.get_account()
         return float(a.equity), bool(getattr(a, "shorting_enabled", False)) and float(a.equity) >= 2000
 
-    def position_shares(self):
+    def position_shares(self, symbol):
         try:
-            return float(self.t.get_open_position(I.SYMBOL).qty)
+            return float(self.t.get_open_position(symbol).qty)
         except Exception:
             return 0.0
 
-    def minute_bars(self, days=25):
+    def minute_bars(self, symbol, days=25):
         from alpaca.data.requests import StockBarsRequest
         from alpaca.data.timeframe import TimeFrame
         from alpaca.data.enums import DataFeed
-        req = StockBarsRequest(symbol_or_symbols=I.SYMBOL, timeframe=TimeFrame.Minute,
+        req = StockBarsRequest(symbol_or_symbols=symbol, timeframe=TimeFrame.Minute,
                                start=datetime.utcnow() - timedelta(days=days), feed=DataFeed.IEX)
         df = self.d.get_stock_bars(req).df.reset_index(level=0, drop=True)
         df.index = df.index.tz_convert(NY)
         return df.between_time("09:30", "15:59")
 
-    def order(self, qty):
+    def order(self, symbol, qty):
         from alpaca.trading.requests import MarketOrderRequest
         from alpaca.trading.enums import OrderSide, TimeInForce
         side = OrderSide.BUY if qty > 0 else OrderSide.SELL
-        return self.t.submit_order(MarketOrderRequest(symbol=I.SYMBOL, qty=abs(int(qty)), side=side, time_in_force=TimeInForce.DAY))
+        return self.t.submit_order(MarketOrderRequest(symbol=symbol, qty=abs(int(qty)), side=side, time_in_force=TimeInForce.DAY))
 
 
-def decide(w, now_ny, equity, margin_ok):
+def decide(w, now_ny, equity, margin_ok):  # equity = this symbol's share of the account
     """Returns (target_shares, note) using only data up to the last completed minute."""
     hm = now_ny.strftime("%H:%M")
     if hm >= "15:45":
@@ -102,26 +102,31 @@ def run(broker, now=None):
         st["peak"] = equity
     if st["day"] != today:
         st["day"], st["day_start"] = today, equity
-    held = broker.position_shares()
+    stop_note = None
     if st["halted"] or equity / st["peak"] - 1 <= -MAX_DRAWDOWN_HALT:
         st["halted"] = True
-        target, note = 0, "HALTED: 30% drawdown. Set halted=false in state/intraday.json to resume."
+        stop_note = "HALTED: 30% drawdown. Set halted=false in state/intraday.json to resume."
     elif equity / st["day_start"] - 1 <= -DAILY_LOSS_STOP:
-        target, note = 0, "daily loss stop hit: flat for the rest of the day"
-    else:
-        target, note = decide(I.to_wide(broker.minute_bars()), now, equity, margin_ok)
-    print(f"[intraday] {now:%Y-%m-%d %H:%M} equity ${equity:,.2f} held {held:+.0f} sh | {note}")
-    if target is not None and int(target) != int(held):
-        delta = int(target) - int(held)
-        status = "dry run (not sent)"
-        if not config.DRY_RUN:
-            try:
-                broker.order(delta); status = "sent"
-            except Exception as e:
-                status = f"ERROR {type(e).__name__}: {e}"[:200]
-        log("intraday_orders.csv", dict(time=now.isoformat(timespec="minutes"), held=held, target=target, order=delta,
-                                        equity=round(equity, 2), note=note, status=status))
-        print(f"  order {delta:+d} shares -> target {target:+d}  ({status})")
+        stop_note = "daily loss stop hit: flat for the rest of the day"
+    share = equity / len(I.SYMBOLS)
+    for sym in I.SYMBOLS:
+        held = broker.position_shares(sym)
+        if stop_note:
+            target, note = 0, stop_note
+        else:
+            target, note = decide(I.to_wide(broker.minute_bars(sym)), now, share, margin_ok)
+        print(f"[intraday {sym}] {now:%Y-%m-%d %H:%M} equity ${equity:,.2f} held {held:+.0f} sh | {note}")
+        if target is not None and int(target) != int(held):
+            delta = int(target) - int(held)
+            status = "dry run (not sent)"
+            if not config.DRY_RUN:
+                try:
+                    broker.order(sym, delta); status = "sent"
+                except Exception as e:
+                    status = f"ERROR {type(e).__name__}: {e}"[:200]
+            log("intraday_orders.csv", dict(time=now.isoformat(timespec="minutes"), symbol=sym, held=held, target=target,
+                                            order=delta, equity=round(equity, 2), note=note, status=status))
+            print(f"  {sym}: order {delta:+d} shares -> target {target:+d}  ({status})")
     _save(st)
 
 
