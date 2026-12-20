@@ -1,0 +1,39 @@
+name: intraday-aggressive
+
+on:
+  schedule:
+    # Every 30 minutes during US market hours (covers both winter and summer time); the bot checks the clock itself.
+    - cron: "2,32 14-20 * * 1-5"
+    - cron: "47 19,20 * * 1-5"     # end-of-day flatten (3:47 pm ET in winter / summer)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: intraday
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      ALPACA_INTRADAY_KEY: ${{ secrets.ALPACA_INTRADAY_KEY }}
+      ALPACA_INTRADAY_SECRET: ${{ secrets.ALPACA_INTRADAY_SECRET }}
+      DRY_RUN: ${{ vars.INTRADAY_DRY_RUN || 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m bot.intraday_live
+      - name: Save logs and state
+        if: always()
+        run: |
+          git config user.name "trader-bot"
+          git config user.email "trader-bot@users.noreply.github.com"
+          git add -A logs state || true
+          git diff --cached --quiet || git commit -m "bot: intraday run" && git pull --rebase && git push

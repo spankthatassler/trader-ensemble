@@ -1,0 +1,28 @@
+name: intraday-backtest
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ALPACA_INTRADAY_KEY: ${{ secrets.ALPACA_INTRADAY_KEY }}
+      ALPACA_INTRADAY_SECRET: ${{ secrets.ALPACA_INTRADAY_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m bot.intraday_backtest
+      - run: |
+          git config user.name "trader-bot"
+          git config user.email "trader-bot@users.noreply.github.com"
+          git add results
+          git diff --cached --quiet || git commit -m "intraday backtest results" && git pull --rebase && git push

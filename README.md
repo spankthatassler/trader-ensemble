@@ -44,6 +44,19 @@ A rules-only trading bot. No AI makes trade decisions; Claude wrote and tested t
 * Withdraw at most **monthly**, and only profit above the previous peak.
 * If the live account ever falls 15% from peak, stop and review. Don't override the bot mid-stream.
 
+## Aggressive day-trading bot (separate, experimental)
+`bot/intraday.py`: SPY intraday momentum from *Beat the Market* (Zarattini, Aziz & Barbon 2024). Trades SPY several
+times a day at up to **4x leverage**, long or short, and is flat every night. It's the only day-trading strategy with
+independent out-of-sample proof (unleveraged replication 2016–2026: ~+4–6%/yr, −8 to −12% worst drop). Leverage
+multiplies gains *and* losses. Its own stops: −5% in a day → flat until tomorrow, −30% from peak → halt.
+
+1. Open a **second Alpaca paper account** (Alpaca allows several) and set its balance to **$2,000 or more**. Below
+   $2,000 there's no margin, so the bot runs long-only at 1x.
+2. Add its keys as secrets `ALPACA_INTRADAY_KEY` and `ALPACA_INTRADAY_SECRET`.
+3. Actions → **intraday-backtest** → Run. After ~10–20 min, `results/intraday_backtest.md` shows 2016–2022 vs 2023–now.
+4. Only if the 2023–now numbers hold up: the **intraday-aggressive** workflow trades on schedule. It's dry-run until you
+   set the variable `INTRADAY_DRY_RUN` to `false`.
+
 ## Files
 `bot/config.py` settings · `bot/signals.py` strategy rules (pure, tested) · `bot/data.py` prices (Yahoo Finance) · `bot/broker.py` Alpaca orders · `bot/risk.py` circuit breakers · `bot/main.py` entry point · `bot/report.py` weekly report · `tests/` offline tests
 

@@ -106,5 +106,8 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     if not args or args[0] not in ("stocks", "crypto"):
         raise SystemExit(__doc__)
+    if "--offline" not in args and not (os.environ.get("ALPACA_API_KEY") and os.environ.get("ALPACA_SECRET_KEY")):
+        print("No Alpaca keys yet (add ALPACA_API_KEY / ALPACA_SECRET_KEY secrets). Skipping this run.")
+        raise SystemExit(0)
     b = FakeBroker() if "--offline" in args else AlpacaBroker(paper=config.PAPER)
     run(args[0], b, force="--force" in args)
