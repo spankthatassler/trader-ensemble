@@ -1,0 +1,61 @@
+name: market-session
+
+on:
+  schedule:
+    # Many chances to start; one is enough. Extra starts see the running job and exit.
+    - cron: "3,13,23,33,43,53 8-20 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      chained:
+        description: "true when a finishing session starts its successor"
+        required: false
+        default: "false"
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  session:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    env:
+      PYTHONUNBUFFERED: "1"
+      GH_TOKEN: ${{ github.token }}
+      ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+      ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+      ALPACA_INTRADAY_KEY: ${{ secrets.ALPACA_INTRADAY_KEY }}
+      ALPACA_INTRADAY_SECRET: ${{ secrets.ALPACA_INTRADAY_SECRET }}
+      ALPACA_BTC_KEY: ${{ secrets.ALPACA_BTC_KEY }}
+      ALPACA_BTC_SECRET: ${{ secrets.ALPACA_BTC_SECRET }}
+      MAIN_DRY_RUN: ${{ vars.DRY_RUN || 'false' }}
+      INTRADAY_DRY_RUN: ${{ vars.INTRADAY_DRY_RUN || 'false' }}
+      BTC_DRY_RUN: ${{ vars.BTC_DRY_RUN || 'false' }}
+    steps:
+      - name: Stop if an older session is already running
+        id: guard
+        env:
+          CHAINED: ${{ inputs.chained }}
+        run: |
+          older=0
+          if [ "$CHAINED" != "true" ]; then
+            older=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/market-session.yml/runs?per_page=30" \
+              --jq "[.workflow_runs[]|select(.status!=\"completed\" and .id<$GITHUB_RUN_ID)]|length") || older=0
+          fi
+          echo "older=$older" >> $GITHUB_OUTPUT
+      - uses: actions/checkout@v4
+        if: steps.guard.outputs.older == '0'
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        if: steps.guard.outputs.older == '0'
+        with:
+          python-version: "3.11"
+          cache: pip
+      - if: steps.guard.outputs.older == '0'
+        run: |
+          pip install -q -r requirements.txt
+          git config user.name "trader-bot"
+          git config user.email "trader-bot@users.noreply.github.com"
+      - if: steps.guard.outputs.older == '0'
+        run: python -m bot.session

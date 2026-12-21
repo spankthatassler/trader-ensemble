@@ -1,11 +1,7 @@
 name: intraday-aggressive
 
 on:
-  schedule:
-    # Every 30 minutes during US market hours (covers both winter and summer time); the bot checks the clock itself.
-    - cron: "2,32 14-20 * * 1-5"
-    - cron: "47 19,20 * * 1-5"     # end-of-day flatten (3:47 pm ET in winter / summer)
-    - cron: "54 19,20 * * 1-5"     # backup flatten (3:54 pm ET) in case the first one is late
+  # Scheduled runs moved to market-session.yml. This is for manual runs only.
   workflow_dispatch:
 
 permissions:

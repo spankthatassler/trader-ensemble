@@ -52,6 +52,10 @@ class Alpaca:
     def is_open(self):
         return bool(self.t.get_clock().is_open)
 
+    def minutes_to_close(self):
+        c = self.t.get_clock()
+        return (c.next_close - c.timestamp).total_seconds() / 60 if c.is_open else None
+
     def cancel_open(self, symbol):
         """Cancel any unfilled orders for this symbol so orders never stack up."""
         from alpaca.trading.requests import GetOrdersRequest
@@ -123,6 +127,9 @@ def run(broker, now=None):
         stop_note = "HALTED: 30% drawdown. Set halted=false in state/intraday.json to resume."
     elif equity / st["day_start"] - 1 <= -DAILY_LOSS_STOP:
         stop_note = "daily loss stop hit: flat for the rest of the day"
+    left = getattr(broker, "minutes_to_close", lambda: None)()
+    if stop_note is None and left is not None and left <= 15:   # also covers early-close days (1:00 pm ET)
+        stop_note = "end of day: flat"
     share = equity / len(I.SYMBOLS)
     for sym in I.SYMBOLS:
         held = broker.position_shares(sym)

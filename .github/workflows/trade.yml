@@ -2,12 +2,7 @@ name: trade
 
 on:
   schedule:
-    # Stocks: shortly before the 4:00 pm ET close. Two sets of times cover winter (EST) and summer (EDT);
-    # the bot itself checks Alpaca's clock and only acts when 5-45 minutes remain.
-    - cron: "20 19 * * 1-5"
-    - cron: "35 19 * * 1-5"
-    - cron: "20 20 * * 1-5"
-    - cron: "35 20 * * 1-5"
+    # Stocks and weekday crypto run inside market-session.yml. This is the nights/weekends crypto run.
     # Crypto: every hour, 5 minutes after the hour closes.
     - cron: "5 * * * *"
   workflow_dispatch:
@@ -19,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: trader
@@ -33,6 +29,14 @@ jobs:
       ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
       DRY_RUN: ${{ vars.DRY_RUN || 'false' }}
     steps:
+      - name: Is the market-session job already trading?
+        id: session
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/market-session.yml/runs?per_page=10" \
+              --jq '[.workflow_runs[]|select(.status!="completed")]|length') || n=0
+          echo "active=$n" >> $GITHUB_OUTPUT
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -49,6 +53,7 @@ jobs:
           elif [ "${{ github.event.schedule }}" = "5 * * * *" ]; then echo "mode=crypto" >> $GITHUB_OUTPUT;
           else echo "mode=stocks" >> $GITHUB_OUTPUT; fi
       - name: Run bot
+        if: steps.session.outputs.active == '0'
         run: python -m bot.main ${{ steps.mode.outputs.mode }}
       - name: Save logs and state
         if: always()
@@ -60,3 +65,12 @@ jobs:
           git commit -m "bot: ${{ steps.mode.outputs.mode }} run"
           for i in 1 2 3 4 5; do git pull --rebase && git push && exit 0; sleep $((i*5)); done
           echo "Could not push logs/state after 5 tries"; exit 1
+      - name: Start the market-session job if today's is missing
+        if: always() && steps.session.outputs.active == '0' && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d=$(TZ=America/New_York date +%u); t=$(TZ=America/New_York date +%-H%M)
+          if [ $d -le 5 ] && [ $t -ge 400 ] && [ $t -lt 1555 ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/market-session.yml/dispatches" -f ref=main
+          fi

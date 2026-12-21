@@ -85,6 +85,11 @@ variable `BTC_DRY_RUN` is set to `false`. Stops itself after a 25% drop from pea
 
 Mix chosen on 2018–2022 data only. IWM and DIA versions were tested and dropped for weak 2016–2022 results.
 
+## How it stays on time
+GitHub skips many scheduled starts, so `market-session.yml` needs only one start between 4:00 am ET and the close. It then
+runs all three bots on its own clock until the close (`bot/session.py`). It retries failures 3 times before emailing.
+`trade` and `btc-voltrend` cover crypto on nights and weekends, and start the session if it is missing.
+
 ## Files
 `bot/config.py` settings · `bot/signals.py` strategy rules (pure, tested) · `bot/data.py` prices (Yahoo Finance) · `bot/broker.py` Alpaca orders · `bot/risk.py` circuit breakers · `bot/main.py` entry point · `bot/report.py` weekly report · `tests/` offline tests
 
