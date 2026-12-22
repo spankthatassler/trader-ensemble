@@ -3,7 +3,7 @@ name: market-session
 on:
   schedule:
     # Many chances to start; one is enough. Extra starts see the running job and exit.
-    - cron: "3,13,23,33,43,53 8-20 * * 1-5"
+    - cron: "3,13,23,33,43,53 5-20 * * 1-5"
   workflow_dispatch:
     inputs:
       chained:

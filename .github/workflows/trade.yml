@@ -71,6 +71,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           d=$(TZ=America/New_York date +%u); t=$(TZ=America/New_York date +%-H%M)
-          if [ $d -le 5 ] && [ $t -ge 400 ] && [ $t -lt 1555 ]; then
+          if [ $d -le 5 ] && [ $t -lt 1555 ]; then
             gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/market-session.yml/dispatches" -f ref=main
           fi
