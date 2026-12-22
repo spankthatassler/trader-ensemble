@@ -1,3 +1,4 @@
 time,mode,symbol,side,usd,target_usd,current_usd,note
 2026-12-20T03:35:09+00:00,crypto,BTC/USD,buy,41.67,41.67,0.0,dry run (not sent)
 2026-12-20T04:36:53+00:00,crypto,BTC/USD,buy,41.67,41.67,0.0,sent
+2026-12-22T20:35:00+00:00,stocks,IBB,buy,93.73,93.73,0.0,sent
