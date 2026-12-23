@@ -98,3 +98,35 @@ def test_failed_drawdown_flatten_is_retried(tmp_path, monkeypatch):
     assert main.run("crypto", b, now=now) == 0
     assert b.calls == 2 and b.pos == {}
     assert main.run("crypto", b, now=now) == 0 and b.calls == 2   # nothing left: no more close_all
+
+
+def test_concurrent_log_lines_are_both_kept(tmp_path):
+    """Two jobs append to the same CSV: the session's save must keep the other job's line too."""
+    import os
+    import shutil
+    import subprocess
+    from bot import session
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+
+    def sh(cmd, cwd):
+        subprocess.run(["bash", "-c", cmd], cwd=cwd, env=env, check=True)
+
+    sh("git init -q --bare o.git && git clone -q o.git a", tmp_path)
+    a, b = tmp_path / "a", tmp_path / "b"
+    shutil.copy(os.path.join(root, ".gitattributes"), a)
+    sh("mkdir logs state; echo h > logs/x.csv; echo '{}' > state/s.json; git add -A; git commit -qm i; git push -q origin HEAD", a)
+    sh("git clone -q o.git b", tmp_path)
+    sh("echo OTHER >> logs/x.csv; git commit -qam o; git push -q", b)
+    (a / "logs" / "x.csv").write_text("h\nSESSION\n")
+    old_cwd, old_env = os.getcwd(), dict(os.environ)
+    try:
+        os.chdir(a)
+        os.environ.update(env)
+        assert session.save()
+    finally:
+        os.chdir(old_cwd)
+        os.environ.clear()
+        os.environ.update(old_env)
+    sh("git pull -q", b)
+    assert sorted((b / "logs" / "x.csv").read_text().split()) == ["OTHER", "SESSION", "h"]

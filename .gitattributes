@@ -1,2 +1,3 @@
 # append-only logs: keep both sides when two jobs add rows
 logs/*.csv merge=union
+logs/*.csv merge=union
