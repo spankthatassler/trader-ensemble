@@ -52,7 +52,8 @@ def run_task(task):
 def save():
     """Commit logs and state. A failed push is retried after the next task."""
     sh = ("git add -A logs state; git diff --cached --quiet || git commit -qm 'bot: session'; "
-          "for i in 1 2 3; do git pull -q --rebase && git push -q && exit 0; sleep $((i*3)); done; exit 1")
+          "for i in 1 2 3; do if git pull -q --rebase -X theirs; then git push -q && exit 0; "
+          "else git rebase --abort 2>/dev/null; fi; sleep $((i*3)); done; exit 1")
     ok = subprocess.run(["bash", "-c", sh]).returncode == 0
     if not ok:
         print("could not push logs/state yet")
@@ -104,8 +105,9 @@ def main():
         time.sleep(45)
     if not saved and not save():
         failed.append("saving logs")
+    failed += [k for k in tries if k not in done]   # ran out of time before MAX_TRIES
     if failed:
-        raise SystemExit("Failed after 3 tries: " + ", ".join(failed))
+        raise SystemExit("Never succeeded: " + ", ".join(failed))
 
 
 if __name__ == "__main__":

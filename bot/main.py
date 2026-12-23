@@ -74,7 +74,8 @@ def run(mode, broker, force=False, now=None):
     allow_buys, flatten, note = risk.check(state, acct.equity, now)
     print(f"[{mode}] equity ${acct.equity:,.2f} | risk: {note} | dry_run={config.DRY_RUN}")
     log("equity.csv", dict(time=now.isoformat(timespec="seconds"), mode=mode, equity=round(acct.equity, 2), risk=note))
-    if flatten:
+    # a halted account that still holds something means an earlier flatten failed: try again
+    if flatten or (state.get("halted") and broker.positions_usd()):
         errors = 0
         if not config.DRY_RUN:
             try:

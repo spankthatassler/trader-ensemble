@@ -1,0 +1,100 @@
+"""Regression tests: log pushing after a concurrent commit, failed tasks at the close, halted flatten."""
+import os
+import shutil
+import subprocess
+import sys
+import types
+from datetime import datetime, timezone
+
+import pandas as pd
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from bot import config, main, risk, session  # noqa: E402
+from bot.broker import FakeBroker  # noqa: E402
+
+
+def git(cwd, *args):
+    return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True).stdout
+
+
+def test_save_survives_a_concurrent_commit(tmp_path, monkeypatch):
+    origin, mine, other = tmp_path / "o.git", tmp_path / "mine", tmp_path / "other"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    subprocess.run(["git", "clone", "-q", str(origin), str(mine)], check=True, capture_output=True)
+    for d in ("logs", "state"):
+        (mine / d).mkdir()
+    (mine / "logs/equity.csv").write_text("time,equity\n")
+    (mine / "state/state.json").write_text('{"peak": 1}\n')
+    if os.path.exists(os.path.join(ROOT, ".gitattributes")):
+        shutil.copy(os.path.join(ROOT, ".gitattributes"), mine / ".gitattributes")
+    for k, v in [("GIT_AUTHOR_NAME", "t"), ("GIT_AUTHOR_EMAIL", "t@example.com"),
+                 ("GIT_COMMITTER_NAME", "t"), ("GIT_COMMITTER_EMAIL", "t@example.com")]:
+        monkeypatch.setenv(k, v)
+    git(mine, "add", "-A"), git(mine, "commit", "-qm", "init"), git(mine, "push", "-q", "origin", "main")
+    subprocess.run(["git", "clone", "-q", str(origin), str(other)], check=True, capture_output=True)
+    (other / "logs/equity.csv").write_text("time,equity\nother,1\n")
+    (other / "state/state.json").write_text('{"peak": 2}\n')
+    git(other, "commit", "-qam", "other"), git(other, "push", "-q")
+
+    (mine / "logs/equity.csv").write_text("time,equity\nsession,1\n")
+    (mine / "state/state.json").write_text('{"peak": 3}\n')
+    monkeypatch.chdir(mine)
+    assert session.save()
+    pushed = git(origin, "show", "main:logs/equity.csv")
+    assert "other,1" in pushed and "session,1" in pushed and "<<<<" not in pushed
+    assert git(origin, "show", "main:state/state.json") == '{"peak": 3}\n'   # newest run wins
+
+
+def test_task_that_never_succeeded_fails_the_job(monkeypatch):
+    """Two failed flatten attempts, then the market closes: the job must not report success."""
+    import alpaca.trading.client as ac
+    now = [pd.Timestamp("2026-12-23 15:55", tz=session.NY)]
+    close = pd.Timestamp("2026-12-23 16:00", tz=session.NY)
+
+    class Client:
+        def __init__(self, *a, **k): pass
+
+        def get_clock(self):
+            is_open = now[0] < close
+            return types.SimpleNamespace(timestamp=now[0], is_open=is_open, next_close=close,
+                                         next_open=pd.Timestamp("2026-12-24 09:30", tz=session.NY))
+
+    def run_task(task):
+        if task != "intraday":
+            return True
+        now[0] += pd.Timedelta(seconds=200)    # slow failure, e.g. a timeout
+        return False
+
+    monkeypatch.setattr(ac, "TradingClient", Client)
+    monkeypatch.setenv("ALPACA_API_KEY", "x"), monkeypatch.setenv("ALPACA_SECRET_KEY", "x")
+    monkeypatch.setattr(session, "run_task", run_task)
+    monkeypatch.setattr(session, "save", lambda: True)
+    monkeypatch.setattr(session, "time", types.SimpleNamespace(
+        time=lambda: now[0].timestamp(), sleep=lambda s: now.__setitem__(0, now[0] + pd.Timedelta(seconds=s))))
+    with pytest.raises(SystemExit, match="flatten2"):
+        session.main()
+
+
+def test_failed_drawdown_flatten_is_retried(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "STATE_DIR", str(tmp_path))
+    monkeypatch.setattr(config, "LOG_DIR", str(tmp_path))
+    monkeypatch.setattr(config, "DRY_RUN", False)
+
+    class Flaky(FakeBroker):
+        calls = 0
+
+        def close_all(self):
+            self.calls += 1
+            if self.calls == 1:
+                raise RuntimeError("temporary")
+            self.pos.clear()
+
+    b = Flaky(equity=800, positions={"BTCUSD": 100.0})
+    risk.save_state({"peak_equity": 1000, "halted": False, "halt_reason": "", "day": None, "day_start_equity": None})
+    now = datetime(2027, 1, 4, tzinfo=timezone.utc)
+    assert main.run("crypto", b, now=now) == 1
+    assert main.run("crypto", b, now=now) == 0
+    assert b.calls == 2 and b.pos == {}
+    assert main.run("crypto", b, now=now) == 0 and b.calls == 2   # nothing left: no more close_all
