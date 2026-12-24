@@ -4,3 +4,4 @@ time,symbol,held,target,order,equity,note,status
 2026-12-23T10:01-05:00,SPY,0,1,1,1999.41,"10:00: price 731.08 band [726.02, 731.08] vwap 729.67 -> signal +1, leverage 1.00x",sent
 2026-12-23T10:31-05:00,SPY,1.0,0,-1,1997.82,"10:30: price 728.87 band [725.66, 731.44] vwap 729.65 -> signal +0, leverage 1.00x",sent
 2026-12-24T10:31-05:00,SPY,0,1,1,1997.79,"10:30: price 739.77 band [731.83, 739.32] vwap 738.52 -> signal +1, leverage 1.00x",sent
+2026-12-24T11:01-05:00,SPY,1.0,0,-1,1997.39,"11:00: price 739.93 band [730.65, 740.51] vwap 738.85 -> signal +0, leverage 1.00x",sent
