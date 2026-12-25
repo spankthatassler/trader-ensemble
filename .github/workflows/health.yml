@@ -1,0 +1,35 @@
+name: health-check
+
+on:
+  schedule:
+    - cron: "41 11 * * 1-5"   # weekday mornings before the open; a failure emails the owner
+  workflow_dispatch:
+    inputs:
+      orders:
+        description: "also place and cancel one test order per account (true/false)"
+        required: false
+        default: "false"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+      ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+      ALPACA_INTRADAY_KEY: ${{ secrets.ALPACA_INTRADAY_KEY }}
+      ALPACA_INTRADAY_SECRET: ${{ secrets.ALPACA_INTRADAY_SECRET }}
+      ALPACA_BTC_KEY: ${{ secrets.ALPACA_BTC_KEY }}
+      ALPACA_BTC_SECRET: ${{ secrets.ALPACA_BTC_SECRET }}
+      ORDERS: ${{ inputs.orders }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - run: if [ "$ORDERS" = "true" ]; then python -m bot.health --orders; else python -m bot.health; fi
