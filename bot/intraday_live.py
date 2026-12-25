@@ -4,6 +4,7 @@ Uses its own Alpaca paper account (ALPACA_INTRADAY_KEY / ALPACA_INTRADAY_SECRET)
 import json
 import os
 import sys
+import time
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -80,6 +81,15 @@ class Alpaca:
         return self.t.submit_order(MarketOrderRequest(symbol=symbol, qty=abs(int(qty)), side=side, time_in_force=TimeInForce.DAY))
 
 
+def wait_flat(broker, symbol, tries=20, pause=1.0):
+    """True once the position is really gone. Alpaca rejects a single order that goes from long to short."""
+    for _ in range(tries):
+        if broker.position_shares(symbol) == 0:
+            return True
+        time.sleep(pause)
+    return False
+
+
 def decide(w, now_ny, equity, margin_ok):  # equity = this symbol's share of the account
     """Returns (target_shares, note) using only data up to the last completed minute."""
     hm = now_ny.strftime("%H:%M")
@@ -144,7 +154,14 @@ def run(broker, now=None):
             if not config.DRY_RUN:
                 try:
                     getattr(broker, "cancel_open", lambda s: None)(sym)
-                    broker.order(sym, delta); status = "sent"
+                    if held * target < 0:        # long <-> short: close first, then open the other side
+                        broker.order(sym, -int(held))
+                        if not wait_flat(broker, sym):
+                            raise RuntimeError("close not filled yet: other side not opened")
+                        broker.order(sym, int(target))
+                    else:
+                        broker.order(sym, delta)
+                    status = "sent"
                 except Exception as e:
                     errors += 1
                     status = f"ERROR {type(e).__name__}: {e}"[:200]

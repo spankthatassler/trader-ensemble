@@ -23,6 +23,8 @@ def due(now, is_open, minutes_left, done):
             out.append((f"{day} flatten1", "intraday"))
             if minutes_left <= 6:
                 out = [(f"{day} flatten2", "intraday")]
+            if minutes_left <= 3:                # last check: sends nothing if already flat
+                out = [(f"{day} flatten3", "intraday")]
         elif minutes_left > 15:
             for t in I.DECISION_TIMES:
                 late = (now - pd.Timestamp(f"{day} {t}", tz=NY)).total_seconds() / 60
@@ -78,7 +80,8 @@ def main():
             clock_errors += 1
             print(f"clock error {type(e).__name__}")
             if clock_errors >= 15:
-                raise SystemExit("Alpaca unreachable for 15 minutes")
+                hand_over()                      # a fresh job keeps trying, so open positions are not abandoned
+                raise SystemExit("Alpaca unreachable for 15 minutes: started a fresh job")
             time.sleep(60)
             continue
         now = pd.Timestamp(c.timestamp).tz_convert(NY)

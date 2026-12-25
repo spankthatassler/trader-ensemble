@@ -130,3 +130,67 @@ def test_concurrent_log_lines_are_both_kept(tmp_path):
         os.environ.update(old_env)
     sh("git pull -q", b)
     assert sorted((b / "logs" / "x.csv").read_text().split()) == ["OTHER", "SESSION", "h"]
+
+
+def _flip_broker(fills):
+    class B:
+        def __init__(self): self.held, self.orders = 3, []
+        def equity_and_margin(self): return 10_000.0, True
+        def position_shares(self, s): return self.held
+        def minute_bars(self, s): return None
+        def order(self, s, q):
+            self.orders.append(q)
+            if self.held * (self.held + q) < 0:
+                raise RuntimeError("insufficient qty available")      # what Alpaca does
+            if fills:
+                self.held += q
+    return B()
+
+
+def _run_flip(monkeypatch, tmp_path, fills):
+    import pandas as pd
+    from bot import config, intraday_live as L
+    monkeypatch.setattr(L, "STATE", str(tmp_path / "s.json"))
+    monkeypatch.setattr(config, "STATE_DIR", str(tmp_path)); monkeypatch.setattr(config, "LOG_DIR", str(tmp_path))
+    monkeypatch.setattr(config, "DRY_RUN", False)
+    monkeypatch.setattr(L.I, "SYMBOLS", ["SPY"]); monkeypatch.setattr(L.I, "to_wide", lambda b: b)
+    monkeypatch.setattr(L, "decide", lambda *a: (-2, "short"))
+    monkeypatch.setattr(L.time, "sleep", lambda s: None)
+    b = _flip_broker(fills)
+    return b, L.run(b, pd.Timestamp("2026-12-28 11:01", tz="America/New_York"))
+
+
+def test_long_to_short_closes_first(monkeypatch, tmp_path):
+    b, errors = _run_flip(monkeypatch, tmp_path, True)
+    assert errors == 0 and b.orders == [-3, -2] and b.held == -2
+
+
+def test_flip_does_not_open_until_flat(monkeypatch, tmp_path):
+    b, errors = _run_flip(monkeypatch, tmp_path, False)
+    assert errors == 1 and b.orders == [-3]
+
+
+def test_third_flatten_check():
+    import pandas as pd
+    from bot.session import due
+    now = pd.Timestamp("2026-12-28 15:58", tz="America/New_York")
+    assert [k for k, t in due(now, True, 2, set()) if t == "intraday"] == ["2026-12-28 flatten3"]
+
+
+def test_clock_outage_starts_a_fresh_job(monkeypatch):
+    import sys
+    import types
+    import pytest
+    from bot import session
+
+    class Client:
+        def __init__(self, *a, **k): pass
+        def get_clock(self): raise ConnectionError("down")
+    monkeypatch.setitem(sys.modules, "alpaca.trading.client", types.SimpleNamespace(TradingClient=Client))
+    monkeypatch.setenv("ALPACA_API_KEY", "x"); monkeypatch.setenv("ALPACA_SECRET_KEY", "x")
+    monkeypatch.setattr(session.time, "sleep", lambda s: None)
+    calls = []
+    monkeypatch.setattr(session, "hand_over", lambda: calls.append(1))
+    with pytest.raises(SystemExit):
+        session.main()
+    assert calls == [1]
