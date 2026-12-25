@@ -44,6 +44,7 @@ class Alpaca:
 
     def equity_and_margin(self):
         a = self.t.get_account()
+        self.max_leverage = float(a.multiplier or 1) * 0.95      # what this account allows, with room for price moves
         return float(a.equity), bool(getattr(a, "shorting_enabled", False)) and float(a.equity) >= 2000
 
     def position_shares(self, symbol):
@@ -90,7 +91,7 @@ def wait_flat(broker, symbol, tries=20, pause=1.0):
     return False
 
 
-def decide(w, now_ny, equity, margin_ok):  # equity = this symbol's share of the account
+def decide(w, now_ny, equity, margin_ok, max_lev=None):  # equity = this symbol's share of the account
     """Returns (target_shares, note) using only data up to the last completed minute."""
     hm = now_ny.strftime("%H:%M")
     if hm >= "15:45":
@@ -114,6 +115,8 @@ def decide(w, now_ny, equity, margin_ok):  # equity = this symbol's share of the
     if not margin_ok:
         s = max(s, 0)
     lev_today = lev.loc[day] if margin_ok else min(lev.loc[day], 1.0)
+    if margin_ok and max_lev:
+        lev_today = min(lev_today, max_lev)          # Alpaca rejects orders beyond the account's limit
     return int(np.floor(equity * lev_today / px)) * s, f"{t}: price {px:.2f} band [{lb.loc[day, sig_min]:.2f}, {ub.loc[day, sig_min]:.2f}] vwap {vwap.loc[day, sig_min]:.2f} -> signal {s:+d}, leverage {lev_today:.2f}x"
 
 
@@ -146,7 +149,7 @@ def run(broker, now=None):
         if stop_note:
             target, note = 0, stop_note
         else:
-            target, note = decide(I.to_wide(broker.minute_bars(sym)), now, share, margin_ok)
+            target, note = decide(I.to_wide(broker.minute_bars(sym)), now, share, margin_ok, getattr(broker, "max_leverage", None))
         print(f"[intraday {sym}] {now:%Y-%m-%d %H:%M} equity ${equity:,.2f} held {held:+.0f} sh | {note}")
         if target is not None and int(target) != int(held):
             delta = int(target) - int(held)

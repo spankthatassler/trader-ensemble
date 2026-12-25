@@ -90,7 +90,7 @@ def main(orders=False):
                 for sym in I.SYMBOLS:
                     w = I.to_wide(b.minute_bars(sym))
                     t = w["close"].index[-1].strftime("%Y-%m-%d") + " 11:01"
-                    target, note = decide(w, pd.Timestamp(t, tz="America/New_York"), eq / len(I.SYMBOLS), margin)
+                    target, note = decide(w, pd.Timestamp(t, tz="America/New_York"), eq / len(I.SYMBOLS), margin, b.max_leverage)
                     print(f"  {name} rehearsal {sym} at {t}: target {target} shares | {note}")
                     if target is None:
                         raise RuntimeError(f"{sym}: no decision ({note})")
