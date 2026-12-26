@@ -6,3 +6,4 @@ time,mode,symbol,side,usd,target_usd,current_usd,note
 2026-12-23T08:05:07+00:00,crypto,BTC/USD,buy,20.97,83.46,62.49,sent
 2026-12-23T20:35:12+00:00,stocks,IBB,sell,47.35,46.92,94.26,sent
 2026-12-24T17:35:27+00:00,stocks,IBB,close,47.16,0.0,47.16,sent
+2026-12-26T09:45:15+00:00,crypto,ETH/USD,buy,20.92,20.92,0.0,sent
