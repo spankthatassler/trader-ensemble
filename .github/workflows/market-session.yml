@@ -14,6 +14,7 @@ on:
 permissions:
   contents: write
   actions: write
+  issues: write      # to tell the owner when something keeps failing
 
 jobs:
   session:

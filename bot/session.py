@@ -9,6 +9,7 @@ import time
 import pandas as pd
 
 from . import intraday as I
+from .alert import alert
 
 NY = "America/New_York"
 HANDOVER_MIN = 320      # start a successor after this long (GitHub kills jobs at 360)
@@ -34,16 +35,19 @@ def due(now, is_open, minutes_left, done):
             out.append((f"{day} stocks", "stocks"))
     if now.minute >= 5:
         out += [(f"{day} {now.hour} crypto", "crypto"), (f"{day} {now.hour} btc", "btc")]
+    if now.hour in (8, 9):                       # once each market morning, after any trading tasks
+        out.append((f"{day} health", "health"))
     return [(k, t) for k, t in out if k not in done]
 
 
 COMMANDS = {"stocks": ["bot.main", "stocks"], "crypto": ["bot.main", "crypto"],
-            "btc": ["bot.btc_voltrend"], "intraday": ["bot.intraday_live"]}
+            "btc": ["bot.btc_voltrend"], "intraday": ["bot.intraday_live"],
+            "health": ["bot.health"]}
 DRY = {"stocks": "MAIN_DRY_RUN", "crypto": "MAIN_DRY_RUN", "btc": "BTC_DRY_RUN", "intraday": "INTRADAY_DRY_RUN"}
 
 
 def run_task(task):
-    env = dict(os.environ, DRY_RUN=os.environ.get(DRY[task]) or "false")
+    env = dict(os.environ, DRY_RUN=os.environ.get(DRY.get(task, "")) or "false")
     try:
         return subprocess.run([sys.executable, "-m", *COMMANDS[task]], env=env, timeout=240).returncode == 0
     except subprocess.TimeoutExpired:
@@ -72,6 +76,7 @@ def main():
     from alpaca.trading.client import TradingClient
     client = TradingClient(os.environ["ALPACA_API_KEY"], os.environ["ALPACA_SECRET_KEY"], paper=True)
     start, done, tries, failed, saved, clock_errors = time.time(), set(), {}, [], True, 0
+    alerted = False
     while True:
         try:
             c = client.get_clock()
@@ -98,6 +103,8 @@ def main():
                 if tries[key] >= MAX_TRIES:
                     done.add(key)
                     failed.append(key)
+                    if not alerted or task in ("health", "intraday"):
+                        alerted = alert(f"`{key}` failed {MAX_TRIES} times.") or alerted
             saved = False
         if not saved:
             saved = save()

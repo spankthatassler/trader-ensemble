@@ -9,9 +9,14 @@ on:
         description: "also place and cancel one test order per account (true/false)"
         required: false
         default: "false"
+      alert:
+        description: "send a test alert (true/false)"
+        required: false
+        default: "false"
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   check:
@@ -25,6 +30,7 @@ jobs:
       ALPACA_BTC_KEY: ${{ secrets.ALPACA_BTC_KEY }}
       ALPACA_BTC_SECRET: ${{ secrets.ALPACA_BTC_SECRET }}
       ORDERS: ${{ inputs.orders }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -33,3 +39,5 @@ jobs:
           cache: pip
       - run: pip install -q -r requirements.txt
       - run: if [ "$ORDERS" = "true" ]; then python -m bot.health --orders; else python -m bot.health; fi
+      - if: inputs.alert == 'true'
+        run: python -m bot.alert "Test only: alerts are working. Nothing is wrong."
