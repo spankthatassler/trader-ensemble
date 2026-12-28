@@ -40,4 +40,5 @@ jobs:
       - run: pip install -q -r requirements.txt
       - run: if [ "$ORDERS" = "true" ]; then python -m bot.health --orders; else python -m bot.health; fi
       - if: inputs.alert == 'true'
-        run: python -m bot.alert "Test only: alerts are working. Nothing is wrong."
+        run: |
+          python -m bot.alert "This is only a test. Alerts are working and nothing is wrong."
