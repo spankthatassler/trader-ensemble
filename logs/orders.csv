@@ -12,3 +12,7 @@ time,mode,symbol,side,usd,target_usd,current_usd,note
 2026-12-29T20:35:22+00:00,stocks,IBB,sell,62.65,31.3,93.95,sent
 2026-12-29T20:35:22+00:00,stocks,SMH,buy,31.3,31.3,0.0,sent
 2026-12-29T20:35:22+00:00,stocks,FXI,buy,93.91,93.91,0.0,sent
+2026-12-30T20:35:25+00:00,stocks,FXI,sell,79.24,15.67,94.91,sent
+2026-12-30T20:35:25+00:00,stocks,DIA,buy,31.33,31.33,0.0,sent
+2026-12-30T20:35:25+00:00,stocks,IWM,buy,62.66,62.66,0.0,sent
+2026-12-30T20:35:25+00:00,stocks,IBB,buy,31.74,62.66,30.92,sent
