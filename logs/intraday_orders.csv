@@ -11,3 +11,5 @@ time,symbol,held,target,order,equity,note,status
 2026-12-30T14:01-05:00,QQQ,0,-4,-4,5006.78,"14:00: price 668.01 band [668.49, 682.57] vwap 672.32 -> signal -1, leverage 1.09x",sent
 2026-12-30T15:31-05:00,QQQ,-4.0,0,4,5002.86,"15:30: price 668.65 band [668.45, 682.61] vwap 670.88 -> signal +0, leverage 1.09x",sent
 2026-12-30T15:47-05:00,SPY,-4.0,0,4,5000.56,end of day: flat,sent
+2026-12-31T10:31-05:00,SPY,0,-4,-4,5000.28,"10:30: price 725.20 band [725.85, 732.03] vwap 726.24 -> signal -1, leverage 1.37x",sent
+2026-12-31T10:31-05:00,QQQ,0,-4,-4,5000.28,"10:30: price 664.42 band [664.94, 672.88] vwap 665.89 -> signal -1, leverage 1.08x",sent
