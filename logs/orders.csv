@@ -18,3 +18,7 @@ time,mode,symbol,side,usd,target_usd,current_usd,note
 2026-12-30T20:35:25+00:00,stocks,IBB,buy,31.74,62.66,30.92,sent
 2026-12-31T02:30:24+00:00,crypto,BTC/USD,buy,40.38,83.84,43.47,sent
 2026-12-31T07:53:11+00:00,crypto,BTC/USD,buy,21.37,104.81,83.44,sent
+2026-12-31T20:35:43+00:00,stocks,IWM,sell,30.9,31.24,62.14,sent
+2026-12-31T20:35:43+00:00,stocks,IBB,sell,31.17,31.24,62.41,sent
+2026-12-31T20:35:43+00:00,stocks,DIA,buy,31.47,62.49,31.01,sent
+2026-12-31T20:35:43+00:00,stocks,FXI,buy,31.08,46.86,15.79,sent
