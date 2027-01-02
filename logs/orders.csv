@@ -24,3 +24,4 @@ time,mode,symbol,side,usd,target_usd,current_usd,note
 2026-12-31T20:35:43+00:00,stocks,FXI,buy,31.08,46.86,15.79,sent
 2027-01-01T08:05:15+00:00,crypto,ETH/USD,buy,20.75,41.68,20.93,sent
 2027-01-01T22:40:03+00:00,crypto,BTC/USD,sell,55.8,41.51,97.31,sent
+2027-01-02T11:19:44+00:00,crypto,ETH/USD,sell,18.62,20.72,39.34,sent
